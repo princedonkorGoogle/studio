@@ -13,6 +13,7 @@ import { useToast } from '@/hooks/use-toast';
 import PlayerIcon from '@/components/game/PlayerIcon';
 import { initiateAnonymousSignIn } from '@/firebase/non-blocking-login';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { Input } from '@/components/ui/input';
 
 export default function LobbyPage() {
   const { lobbyId } = useParams();
@@ -99,12 +100,12 @@ export default function LobbyPage() {
           
           {!isPlayerInLobby && user && (
             <div className="flex gap-2">
-              <input
+              <Input
                 type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="Enter your name"
-                className="flex-grow p-2 rounded-md border"
+                className="flex-grow"
               />
               <Button onClick={handleJoin} disabled={!username.trim()}>
                 <UserPlus /> Join

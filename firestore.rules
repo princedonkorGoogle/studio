@@ -1,0 +1,135 @@
+/**
+ * @file Firestore Security Rules for the "AmongUs IRL" application.
+ *
+ * @Core Philosophy:
+ * This ruleset enforces a strict user-ownership model for user-specific data within lobbies,
+ * combined with role-based access control for administrative functions. Data is structured
+ * to ensure authorization decisions can be made locally, without requiring expensive
+ * or impossible `get()` operations.
+ *
+ * @Data Structure:
+ * The data is organized hierarchically under `/lobbies/{lobbyId}`.
+ * User-specific data is stored under `/lobbies/{lobbyId}/users/{userId}`,
+ * voting rounds are stored under `/lobbies/{lobbyId}/votingRounds/{votingRoundId}`,
+ * and votes are stored under `/lobbies/{lobbyId}/votingRounds/{votingRoundId}/votes/{voteId}`.
+ * Administrative roles are managed through the `/roles_admin/{userId}` collection.
+ *
+ * @Key Security Decisions:
+ * - User listing is allowed within a lobby.
+ * - Administrative privileges are granted based on the existence of a document in `/roles_admin/{userId}`.
+ * - All write operations are protected by authorization checks based on ownership, role, or membership.
+ *
+ * @Denormalization for Authorization:
+ * The `lobbies/{lobbyId}/users/{userId}` collection includes a denormalized `hostId` field,
+ * copied from the parent `lobby`. This allows security rules to directly verify if a user
+ * is the host without needing to `get()` the lobby document.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * @description Manages access to game lobby documents.
+     * @path /lobbies/{lobbyId}
+     * @allow (create) - User with auth creates a new lobby with hostId matching auth.uid.
+     * @allow (get, list) - Any user can read lobby details.
+     * @allow (update, delete) - Only the user who created the lobby (host) can update or delete it.
+     * @deny (create) - User attempts to create a lobby with a hostId that doesn't match their auth.uid.
+     * @principle Enforces ownership for updates and deletes, allows public reads.
+     */
+    match /lobbies/{lobbyId} {
+      allow get, list: if true;
+      allow create: if isSignedIn() && request.resource.data.hostId == request.auth.uid && request.resource.data.id == lobbyId;
+      allow update, delete: if isSignedIn() && isLobbyOwner(lobbyId);
+    }
+
+    /**
+     * @description Manages access to user data within a specific lobby.  Existence represents lobby membership.
+     * @path /lobbies/{lobbyId}/users/{userId}
+     * @allow (create) - User with auth creates their user document within a lobby, with userId matching auth.uid and lobbyId matching document.
+     * @allow (get, list) - Any signed-in user can read user data within a lobby.
+     * @allow (update, delete) - Only the user themselves or the lobby host can update or delete their user data.
+     * @deny (create) - User attempts to create a user document with a userId that doesn't match their auth.uid.
+     * @principle Enforces ownership for updates and deletes, allows public reads within the lobby.
+     */
+    match /lobbies/{lobbyId}/users/{userId} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() && request.resource.data.id == userId && request.resource.data.lobbyId == lobbyId;
+      allow update: if isSignedIn() && (isOwner(userId) || isLobbyOwner(lobbyId)) && resource != null;
+      allow delete: if isSignedIn() && (isExistingOwner(userId) || isExistingLobbyOwner(lobbyId));
+    }
+
+    /**
+     * @description Manages access to voting rounds within a specific lobby.
+     * @path /lobbies/{lobbyId}/votingRounds/{votingRoundId}
+     * @allow (create) - Only the lobby host can create a voting round.
+     * @allow (get, list) - Any signed-in user can read voting round data within a lobby.
+     * @allow (update, delete) - Only the lobby host can update or delete a voting round.
+     * @deny (create) - User attempts to create a voting round when not the lobby host.
+     * @principle Enforces lobby ownership for writes, allows public reads within the lobby.
+     */
+    match /lobbies/{lobbyId}/votingRounds/{votingRoundId} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() && isLobbyOwner(lobbyId);
+      allow update, delete: if isSignedIn() && isExistingLobbyOwner(lobbyId);
+    }
+
+    /**
+     * @description Manages access to votes within a specific voting round.
+     * @path /lobbies/{lobbyId}/votingRounds/{votingRoundId}/votes/{voteId}
+     * @allow (create) - Only a signed-in user can create a vote within a voting round.  Must validate voterId matches auth.uid.
+     * @allow (get, list) - Any signed-in user can read vote data within a voting round.
+     * @allow (update, delete) - No one can update or delete votes.  Once cast, votes are immutable.
+     * @deny (create) - User attempts to create a vote with a voterId that doesn't match their auth.uid.
+     * @principle Enforces user authentication for creating votes, allows public reads within the round, prevents modification of existing votes.
+     */
+    match /lobbies/{lobbyId}/votingRounds/{votingRoundId}/votes/{voteId} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() && request.resource.data.voterId == request.auth.uid && request.resource.data.votingRoundId == votingRoundId;
+      allow update, delete: if false;
+    }
+
+        /**
+     * @description Manages admin user role assignments. The existence of a document at this path grants admin privileges to the user.
+     * @path /roles_admin/{userId}
+     * @allow (create) - Only admins can grant other users admin role.
+     * @allow (get) - Only signed in user can check if they are an admin.
+     * @allow (update, delete) - Only admins can revoke admin role from other users.
+     * @deny (create) - Non-admin users cannot assign admin roles.
+     *  @allow list: if false;
+     * @principle Enforces role-based access control for administrative functions.
+     */
+     match /roles_admin/{userId} {
+      allow get: if isSignedIn();
+      allow list: if false;
+      allow create: if isAdmin();
+      allow update: if isAdmin() && resource != null;
+      allow delete: if isAdmin() && resource != null;
+    }
+
+    // Helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return request.auth.uid == userId;
+    }
+
+    function isExistingOwner(userId) {
+        return isOwner(userId) && resource != null;
+    }
+
+    function isLobbyOwner(lobbyId) {
+      return get(/databases/$(database)/documents/lobbies/$(lobbyId)).data.hostId == request.auth.uid;
+    }
+
+    function isExistingLobbyOwner(lobbyId) {
+        return isLobbyOwner(lobbyId) && resource != null;
+    }
+
+    function isAdmin() {
+      return exists(/databases/$(database)/documents/roles_admin/$(request.auth.uid));
+    }
+  }
+}

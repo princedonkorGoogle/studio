@@ -1,0 +1,261 @@
+{
+  "entities": {
+    "Lobby": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Lobby",
+      "type": "object",
+      "description": "Represents a game lobby where players can join and participate in a game.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the lobby."
+        },
+        "lobbyCode": {
+          "type": "string",
+          "description": "Unique lobby code that players can use to join the game."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "The date and time the lobby was created.",
+          "format": "date-time"
+        },
+        "hostId": {
+          "type": "string",
+          "description": "Reference to User who created the lobby. (Relationship: User 1:N Lobby)"
+        },
+        "gameStatus": {
+          "type": "string",
+          "description": "Status of the game (e.g., 'waiting', 'in progress', 'completed')."
+        },
+        "sharedWords": {
+          "type": "array",
+          "description": "An array of shared words to be used in the game.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "votingRounds": {
+          "type": "array",
+          "description": "References to VotingRound. (Relationship: Lobby 1:N VotingRound)",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "lobbyCode",
+        "createdAt",
+        "hostId",
+        "gameStatus"
+      ]
+    },
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a player in the game.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the user."
+        },
+        "username": {
+          "type": "string",
+          "description": "The username of the player."
+        },
+        "lobbyId": {
+          "type": "string",
+          "description": "Reference to Lobby the user is currently in. (Relationship: Lobby 1:N User)"
+        },
+        "isImposter": {
+          "type": "boolean",
+          "description": "Indicates if the player is an imposter."
+        },
+        "isAlive": {
+          "type": "boolean",
+          "description": "Indicates if the player is still alive in the game."
+        }
+      },
+      "required": [
+        "id",
+        "username",
+        "lobbyId",
+        "isImposter",
+        "isAlive"
+      ]
+    },
+    "VotingRound": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "VotingRound",
+      "type": "object",
+      "description": "Represents a voting round within a game.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the voting round."
+        },
+        "lobbyId": {
+          "type": "string",
+          "description": "Reference to Lobby this voting round belongs to. (Relationship: Lobby 1:N VotingRound)"
+        },
+        "votes": {
+          "type": "array",
+          "description": "References to votes. (Relationship: VotingRound 1:N Vote)",
+          "items": {
+            "type": "string"
+          }
+        },
+        "roundNumber": {
+          "type": "number",
+          "description": "Represents the round number"
+        },
+        "result": {
+          "type": "string",
+          "description": "The user id of the user that was voted out during that round"
+        }
+      },
+      "required": [
+        "id",
+        "lobbyId"
+      ]
+    },
+    "Vote": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Vote",
+      "type": "object",
+      "description": "Represents a vote made by a player during a voting round.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the vote."
+        },
+        "votingRoundId": {
+          "type": "string",
+          "description": "Reference to VotingRound this vote belongs to. (Relationship: VotingRound 1:N Vote)"
+        },
+        "voterId": {
+          "type": "string",
+          "description": "Reference to User who cast the vote. (Relationship: User 1:N Vote)"
+        },
+        "votedForId": {
+          "type": "string",
+          "description": "Reference to User who the vote was cast for. (Relationship: User 1:N Vote)"
+        }
+      },
+      "required": [
+        "id",
+        "votingRoundId",
+        "voterId",
+        "votedForId"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/lobbies/{lobbyId}",
+        "definition": {
+          "entityName": "Lobby",
+          "schema": {
+            "$ref": "#/backend/entities/Lobby"
+          },
+          "description": "Represents a game lobby. Includes fields like 'lobbyCode', 'createdAt', 'hostId', and 'gameStatus'.",
+          "params": [
+            {
+              "name": "lobbyId",
+              "description": "The unique identifier for the lobby."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/lobbies/{lobbyId}/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Represents a user in a specific lobby. Includes user-specific data like 'username', 'isImposter', and 'isAlive'.  Includes denormalized 'hostId' from the parent lobby for authorization independence. Existence of the document represents the user's membership in the lobby.",
+          "params": [
+            {
+              "name": "lobbyId",
+              "description": "The unique identifier for the lobby."
+            },
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/lobbies/{lobbyId}/votingRounds/{votingRoundId}",
+        "definition": {
+          "entityName": "VotingRound",
+          "schema": {
+            "$ref": "#/backend/entities/VotingRound"
+          },
+          "description": "Represents a voting round within a specific lobby. Contains information about votes and the round number.",
+          "params": [
+            {
+              "name": "lobbyId",
+              "description": "The unique identifier for the lobby."
+            },
+            {
+              "name": "votingRoundId",
+              "description": "The unique identifier for the voting round."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/lobbies/{lobbyId}/votingRounds/{votingRoundId}/votes/{voteId}",
+        "definition": {
+          "entityName": "Vote",
+          "schema": {
+            "$ref": "#/backend/entities/Vote"
+          },
+          "description": "Represents a vote cast by a user in a specific voting round.",
+          "params": [
+            {
+              "name": "lobbyId",
+              "description": "The unique identifier for the lobby."
+            },
+            {
+              "name": "votingRoundId",
+              "description": "The unique identifier for the voting round."
+            },
+            {
+              "name": "voteId",
+              "description": "The unique identifier for the vote."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/roles_admin/{userId}",
+        "definition": {
+          "entityName": "adminRole",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Represents an administrative role. The existence of a document at this path indicates that the user is an admin.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "This design prioritizes security and scalability for the 'AmongUs IRL' application. It leverages Firestore's document-oriented structure to efficiently manage game lobbies, user data, voting rounds, and votes. The structure emphasizes authorization independence by denormalizing authorization data to avoid costly and insecure `get()` calls in security rules.\n\n**Authorization Independence:** The structure ensures that authorization checks can be performed independently at each level without needing to fetch data from parent documents.  Specifically, the `lobbies/{lobbyId}/users/{userId}` collection includes a denormalized `hostId` field, copied from the parent `lobby`. This allows security rules to directly verify if a user is the host without needing to `get()` the lobby document. Similarly, membership in a lobby can be managed through existence checks within the `/lobbies/{lobbyId}/users/{userId}` path, avoiding the need for a separate 'members' map and reducing complexity.\n\n**Structural Segregation:** Different types of data with varying security requirements are stored in separate collections. For example, user data directly associated with a lobby is stored under `/lobbies/{lobbyId}/users/{userId}`. This allows for precise security rules that control access to user-specific data within a given lobby. This segregation improves security and simplifies rule management.\n\n**Access Modeling:** The design adheres to established access modeling patterns:\n\n*   **Path-Based Ownership:** The `/lobbies/{lobbyId}/users/{userId}` structure represents a clear ownership hierarchy, where the user is owned by the lobby and the lobby is owned by the user who created it.\n*   **Hierarchical Paths:** Nested data (voting rounds and votes) follows the hierarchical path structure `/lobbies/{lobbyId}/votingRounds/{votingRoundId}/votes/{voteId}`, maintaining a clear relationship between entities and simplifying security rules.\n*   **Global Roles (DBAC):** The application uses the `/roles_admin/{uid}` collection to manage administrative roles. The existence of a document with the user's ID in this collection grants administrative privileges.\n\n**QAPs (Rules are not Filters):** The structure supports secure `list` operations (QAPs) by using structural segregation and path-based ownership.  Listing users within a lobby (e.g., `lobbies/{lobbyId}/users`) is inherently secure because the rules can be written to only allow listing if the user is part of the lobby or has appropriate permissions (e.g., admin role). Similarly, listing votes within a voting round is secure because the path `/lobbies/{lobbyId}/votingRounds/{votingRoundId}/votes` ensures that only votes associated with that specific round in that lobby are accessible.\n\nThe use of Realtime Database for lobby creation is compatible with this Firestore structure, as the `lobbyId` created in Realtime Database can be used to organize the Firestore data. Similarly, using Realtime Database for temporary game-state information (shared words, voting process) complements this Firestore structure, as long as any persistent data (user votes, game outcomes) are stored in Firestore.\n\nThis structure provides a solid foundation for a secure, scalable, and maintainable application. By adhering to the core design principles and strategies, the structure minimizes complexity, improves security, and facilitates easier debugging."
+  }
+}

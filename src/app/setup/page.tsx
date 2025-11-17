@@ -40,6 +40,7 @@ function SetupPageContent() {
     register,
     handleSubmit,
     control,
+    reset,
     formState: { errors, isValid },
   } = useForm<FormValues>({
     defaultValues: {
@@ -48,7 +49,7 @@ function SetupPageContent() {
     mode: "onChange",
   });
 
-  const { fields } = useFieldArray({
+  const { fields, append, remove } = useFieldArray({
     control,
     name: "players",
   });
@@ -58,12 +59,12 @@ function SetupPageContent() {
       const currentFields = fields.length;
       if (playerCount > currentFields) {
         const newFields = Array(playerCount - currentFields).fill({ name: "" });
-        control.reset({ players: [...fields, ...newFields] });
+        append(newFields);
       } else if (playerCount < currentFields) {
-        control.reset({ players: fields.slice(0, playerCount) });
+        remove(Array.from({ length: currentFields - playerCount }).map((_, i) => playerCount + i));
       }
     }
-  }, [playerCount, fields, control]);
+  }, [playerCount, fields, control, append, remove]);
 
 
   const onSubmit = (data: FormValues) => {
@@ -87,8 +88,8 @@ function SetupPageContent() {
         </CardHeader>
         <form onSubmit={handleSubmit(onSubmit)}>
           <CardContent className="space-y-4 max-h-[50vh] overflow-y-auto pr-3">
-            {Array.from({ length: playerCount }).map((_, index) => (
-              <div key={index} className="space-y-2">
+            {fields.map((field, index) => (
+              <div key={field.id} className="space-y-2">
                 <Label htmlFor={`players.${index}.name`}>Player {index + 1}</Label>
                 <Input
                   id={`players.${index}.name`}

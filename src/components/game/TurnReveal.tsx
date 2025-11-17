@@ -1,8 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
 import { Player } from "@/lib/types";
-import { getImposterOptions } from "@/app/actions";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -12,7 +10,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Shield, Swords, BrainCircuit, Loader2 } from "lucide-react";
+import { Shield, Swords } from "lucide-react";
 
 interface TurnRevealProps {
   player: Player;
@@ -25,19 +23,8 @@ export default function TurnReveal({
   word,
   onComplete,
 }: TurnRevealProps) {
-  const [imposterOptions, setImposterOptions] = useState<string[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
 
   const isImposter = player.isImposter;
-
-  useEffect(() => {
-    if (isImposter) {
-      setIsLoading(true);
-      getImposterOptions(word)
-        .then(setImposterOptions)
-        .finally(() => setIsLoading(false));
-    }
-  }, [isImposter, word]);
 
   const RoleIcon = isImposter ? (
     <Swords className="size-8 text-destructive" />
@@ -66,21 +53,8 @@ export default function TurnReveal({
       <CardContent className="min-h-[200px] flex flex-col justify-center items-center">
         {isImposter ? (
           <div className="w-full space-y-4">
-            <h3 className="font-headline text-lg flex items-center justify-center gap-2"><BrainCircuit /> AI Suggestions:</h3>
-            <p className="text-sm text-muted-foreground">The word is secret. Use one of these to blend in.</p>
-            {isLoading ? (
-              <div className="flex justify-center items-center py-8">
-                <Loader2 className="size-8 animate-spin text-accent" />
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                {imposterOptions.map((option, index) => (
-                  <Button key={index} variant="secondary" className="h-auto whitespace-normal">
-                    {option}
-                  </Button>
-                ))}
-              </div>
-            )}
+             <h3 className="font-headline text-lg">You don't know the word.</h3>
+             <p className="text-muted-foreground">Listen to the others and say something that helps you blend in. Good luck!</p>
           </div>
         ) : (
           <div className="space-y-2">

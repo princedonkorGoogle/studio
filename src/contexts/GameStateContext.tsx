@@ -20,7 +20,7 @@ const initialGameState: GameState = {
 
 interface GameContextType {
   gameState: GameState | null;
-  initializeGame: (playerNames: string[]) => void;
+  initializeGame: (players: Player[]) => void;
   setPhase: (phase: GameState['phase']) => void;
   setActivePlayerIndex: (index: number) => void;
   castVote: (voterId: string, votedForId: string) => void;
@@ -76,20 +76,13 @@ export const GameStateProvider = ({ children }: { children: ReactNode }) => {
   const setPhase = (phase: GameState['phase']) => updateGameState({ phase });
   const setActivePlayerIndex = (index: number) => updateGameState({ activePlayerIndex: index });
 
-  const initializeGame = useCallback((playerNames: string[]) => {
-    const numPlayers = playerNames.length;
+  const initializeGame = useCallback((players: Player[]) => {
+    const numPlayers = players.length;
     const imposterCount = Math.max(1, Math.floor(numPlayers * 0.2));
-
-    let players: Player[] = playerNames.map((name, index) => ({
-      id: `${Date.now()}-${index}`,
-      name,
-      role: 'crewmate',
-      isAlive: true,
-    }));
 
     const shuffledPlayers = shuffleArray(players);
     for (let i = 0; i < imposterCount; i++) {
-      shuffledPlayers[i].role = 'imposter';
+      shuffledPlayers[i].isImposter = true;
     }
 
     const shuffledWords = shuffleArray(WORDS);
@@ -110,14 +103,14 @@ export const GameStateProvider = ({ children }: { children: ReactNode }) => {
   }, [gameState]);
 
   const getImposters = useCallback(() => {
-    return gameState?.players.filter(p => p.role === 'imposter') || [];
+    return gameState?.players.filter(p => p.isImposter) || [];
   }, [gameState]);
 
   const checkWinCondition = useCallback(() => {
     if (!gameState) return;
 
     const alivePlayers = getAlivePlayers();
-    const aliveImposters = alivePlayers.filter(p => p.role === 'imposter');
+    const aliveImposters = alivePlayers.filter(p => p.isImposter);
 
     if (aliveImposters.length === 0) {
       updateGameState({ winner: 'crewmates', phase: 'GAME_OVER' });

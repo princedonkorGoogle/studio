@@ -41,7 +41,7 @@ export default function VoteView({ voter }: VoteViewProps) {
         <div className="flex flex-col items-center gap-2">
           <Vote className="size-12" />
           <CardTitle className="font-headline text-3xl">
-            {voter.name}, Cast Your Vote
+            {voter.username}, Cast Your Vote
           </CardTitle>
           <CardDescription>Who do you think is the imposter?</CardDescription>
         </div>

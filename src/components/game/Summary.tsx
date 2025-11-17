@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Ghost, Shield, Swords } from "lucide-react";
 import PlayerIcon from "./PlayerIcon";
 import { useEffect } from "react";
+import { Player } from "@/lib/types";
 
 export default function Summary() {
   const { gameState, startNextRound, setPhase, getAlivePlayers, getImposters } = useGame();
@@ -52,8 +53,8 @@ export default function Summary() {
           <div className="flex flex-col items-center gap-2 rounded-lg border p-4">
             <PlayerIcon player={eliminatedPlayerThisRound} />
             <p className="text-lg">
-              <span className="font-bold">{eliminatedPlayerThisRound.name}</span> was{" "}
-              {eliminatedPlayerThisRound.role === "imposter" ? (
+              <span className="font-bold">{eliminatedPlayerThisRound.username}</span> was{" "}
+              {eliminatedPlayerThisRound.isImposter ? (
                 <span className="text-destructive font-bold inline-flex items-center gap-1">
                   <Swords className="size-4" /> an Imposter!
                 </span>

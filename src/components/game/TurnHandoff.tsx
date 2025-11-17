@@ -21,7 +21,7 @@ export default function TurnHandoff({ player, onReady, isVoting }: TurnHandoffPr
                 Pass the device to
             </CardTitle>
             <CardDescription className="text-4xl font-bold font-headline text-foreground">
-                {player.name}
+                {player.username}
             </CardDescription>
         </div>
       </CardHeader>

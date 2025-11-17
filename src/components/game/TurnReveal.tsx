@@ -28,7 +28,7 @@ export default function TurnReveal({
   const [imposterOptions, setImposterOptions] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(false);
 
-  const isImposter = player.role === "imposter";
+  const isImposter = player.isImposter;
 
   useEffect(() => {
     if (isImposter) {
@@ -51,14 +51,14 @@ export default function TurnReveal({
         <div className="flex flex-col items-center gap-2">
           {RoleIcon}
           <CardTitle className="font-headline text-2xl">
-            You are a
+            You are an
             <span
               className={
                 isImposter ? "text-destructive" : "text-primary"
               }
             >
               {" "}
-              {player.role}
+              {isImposter ? 'Imposter' : 'Crewmate'}
             </span>
           </CardTitle>
         </div>

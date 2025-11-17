@@ -1,9 +1,10 @@
 "use client";
 
-import React, { createContext, useState, useEffect, ReactNode, useCallback } from "react";
-import { GameState, Player } from "@/lib/types";
-import { WORDS } from "@/lib/words";
-import { useRouter } from "next/navigation";
+import React, { createContext, useState, useEffect, ReactNode, useCallback, useMemo } from "react";
+import { GameState, Player, Lobby } from "@/lib/types";
+import { useFirebase, useDoc, useMemoFirebase } from "@/firebase";
+import { useRouter, useParams } from "next/navigation";
+import { doc, updateDoc, collection } from "firebase/firestore";
 
 const initialGameState: GameState = {
   players: [],
@@ -20,7 +21,7 @@ const initialGameState: GameState = {
 
 interface GameContextType {
   gameState: GameState | null;
-  initializeGame: (players: Player[]) => void;
+  lobbyId: string | string[] | null;
   setPhase: (phase: GameState['phase']) => void;
   setActivePlayerIndex: (index: number) => void;
   castVote: (voterId: string, votedForId: string) => void;
@@ -39,64 +40,37 @@ const shuffleArray = <T,>(array: T[]): T[] => {
 };
 
 export const GameStateProvider = ({ children }: { children: ReactNode }) => {
-  const [gameState, setGameState] = useState<GameState | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
   const router = useRouter();
+  const params = useParams();
+  const lobbyId = params.lobbyId || null;
+  const { firestore } = useFirebase();
+
+  const lobbyDocRef = useMemoFirebase(() => {
+    if (!firestore || !lobbyId) return null;
+    return doc(firestore, 'lobbies', Array.isArray(lobbyId) ? lobbyId[0] : lobbyId);
+  }, [firestore, lobbyId]);
+
+  const { data: lobbyData, isLoading: isLobbyLoading } = useDoc<GameState>(lobbyDocRef);
+  
+  const [gameState, setGameState] = useState<GameState | null>(lobbyData);
 
   useEffect(() => {
-    try {
-      const savedState = localStorage.getItem("amongUsIRLGameState");
-      if (savedState) {
-        setGameState(JSON.parse(savedState));
-      } else {
-        setGameState(initialGameState);
-      }
-    } catch (error) {
-      console.error("Failed to load game state from localStorage", error);
-      setGameState(initialGameState);
-    } finally {
-        setIsLoading(false);
+    if (lobbyData) {
+      setGameState(lobbyData);
     }
-  }, []);
+  }, [lobbyData]);
 
-  useEffect(() => {
-    if (gameState && !isLoading) {
-      try {
-        localStorage.setItem("amongUsIRLGameState", JSON.stringify(gameState));
-      } catch (error) {
-        console.error("Failed to save game state to localStorage", error);
-      }
+
+  const updateGameState = useCallback((newState: Partial<GameState>) => {
+    if (lobbyDocRef) {
+      updateDoc(lobbyDocRef, newState);
     }
-  }, [gameState, isLoading]);
-
-  const updateGameState = (newState: Partial<GameState>) => {
     setGameState(prev => prev ? { ...prev, ...newState } : null);
-  };
+  }, [lobbyDocRef]);
   
   const setPhase = (phase: GameState['phase']) => updateGameState({ phase });
   const setActivePlayerIndex = (index: number) => updateGameState({ activePlayerIndex: index });
 
-  const initializeGame = useCallback((players: Player[]) => {
-    const numPlayers = players.length;
-    const imposterCount = Math.max(1, Math.floor(numPlayers * 0.2));
-
-    const shuffledPlayers = shuffleArray(players);
-    for (let i = 0; i < imposterCount; i++) {
-      shuffledPlayers[i].isImposter = true;
-    }
-
-    const shuffledWords = shuffleArray(WORDS);
-    const votingOrder = shuffleArray(shuffledPlayers.map(p => p.id));
-
-    setGameState({
-      ...initialGameState,
-      players: shuffledPlayers,
-      word: shuffledWords[0],
-      round: 1,
-      phase: 'HANDOFF',
-      votingOrder,
-    });
-  }, []);
 
   const getAlivePlayers = useCallback(() => {
     return gameState?.players.filter(p => p.isAlive) || [];
@@ -117,7 +91,7 @@ export const GameStateProvider = ({ children }: { children: ReactNode }) => {
     } else if (aliveImposters.length >= alivePlayers.length - aliveImposters.length) {
       updateGameState({ winner: 'imposters', phase: 'GAME_OVER' });
     }
-  }, [gameState, getAlivePlayers]);
+  }, [gameState, getAlivePlayers, updateGameState]);
 
 
   const castVote = useCallback((voterId: string, votedForId: string) => {
@@ -133,7 +107,7 @@ export const GameStateProvider = ({ children }: { children: ReactNode }) => {
     } else {
         tallyVotes();
     }
-  }, [gameState, getAlivePlayers]);
+  }, [gameState, getAlivePlayers, updateGameState]);
 
   const tallyVotes = useCallback(() => {
     if (!gameState || !gameState.votes) return;
@@ -168,7 +142,7 @@ export const GameStateProvider = ({ children }: { children: ReactNode }) => {
     
     setPhase('SUMMARY');
 
-  }, [gameState]);
+  }, [gameState, updateGameState]);
 
   const startNextRound = useCallback(() => {
     if (!gameState) return;
@@ -196,19 +170,19 @@ export const GameStateProvider = ({ children }: { children: ReactNode }) => {
         votedCount: 0,
         votingOrder: newVotingOrder
     });
-  }, [gameState, checkWinCondition, getAlivePlayers]);
+  }, [gameState, checkWinCondition, getAlivePlayers, updateGameState]);
   
-  const resetGame = useCallback(() => {
-    if (gameState?.phase !== 'LOBBY') {
-        localStorage.removeItem("amongUsIRLGameState");
-        setGameState(initialGameState);
-        router.push('/');
+  const resetGame = useCallback(async () => {
+    if (lobbyDocRef) {
+      await updateDoc(lobbyDocRef, { gameStatus: 'waiting' });
     }
-  }, [router, gameState]);
+    setGameState(initialGameState);
+    router.push('/');
+  }, [router, lobbyDocRef]);
 
   const value = {
     gameState,
-    initializeGame,
+    lobbyId,
     setPhase,
     setActivePlayerIndex,
     castVote,
@@ -221,7 +195,7 @@ export const GameStateProvider = ({ children }: { children: ReactNode }) => {
 
   return (
     <GameStateContext.Provider value={value}>
-      {!isLoading && children}
+      {!isLobbyLoading && children}
     </GameStateContext.Provider>
   );
 };

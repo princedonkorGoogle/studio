@@ -2,10 +2,10 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { useFirebase, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, doc } from 'firebase/firestore';
+import { useFirebase, useCollection, useDoc, useMemoFirebase } from '@/firebase';
+import { collection, doc, updateDoc } from 'firebase/firestore';
 import { QRCodeSVG } from 'qrcode.react';
-import { Player } from '@/lib/types';
+import { Player, Lobby } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Loader2, UserPlus, Users, Swords, Copy } from 'lucide-react';
@@ -14,12 +14,32 @@ import PlayerIcon from '@/components/game/PlayerIcon';
 import { initiateAnonymousSignIn } from '@/firebase/non-blocking-login';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { Input } from '@/components/ui/input';
+import { WORDS } from '@/lib/words';
+
+// Helper to shuffle an array
+const shuffleArray = <T,>(array: T[]): T[] => {
+  return [...array].sort(() => Math.random() - 0.5);
+};
 
 export default function LobbyPage() {
   const { lobbyId } = useParams();
   const router = useRouter();
   const { firestore, auth, user, isUserLoading } = useFirebase();
   const { toast } = useToast();
+  
+  const lobbyDocRef = useMemoFirebase(() => {
+    if (!firestore || !lobbyId) return null;
+    return doc(firestore, `lobbies`, Array.isArray(lobbyId) ? lobbyId[0] : lobbyId);
+  }, [firestore, lobbyId]);
+
+  const { data: lobby } = useDoc<Lobby>(lobbyDocRef);
+
+  useEffect(() => {
+    if (lobby && lobby.gameStatus === 'in-progress') {
+        router.push(`/game`);
+    }
+  }, [lobby, router]);
+
 
   const usersCollectionRef = useMemoFirebase(() => {
     if (!firestore || !lobbyId) return null;
@@ -63,11 +83,50 @@ export default function LobbyPage() {
     }
   };
   
+  const handleStartGame = async () => {
+    if (!firestore || !lobbyId || !players || !lobbyDocRef) return;
+  
+    const numPlayers = players.length;
+    const imposterCount = Math.max(1, Math.floor(numPlayers * 0.2));
+  
+    const shuffledPlayers = shuffleArray(players);
+    for (let i = 0; i < imposterCount; i++) {
+      shuffledPlayers[i].isImposter = true;
+    }
+  
+    // Update each player document with their role
+    for (const player of shuffledPlayers) {
+      const playerRef = doc(firestore, `lobbies/${lobbyId}/users`, player.id);
+      await updateDoc(playerRef, { isImposter: player.isImposter });
+    }
+  
+    const shuffledWords = shuffleArray(WORDS);
+    const votingOrder = shuffleArray(shuffledPlayers.map(p => p.id));
+  
+    // Update the lobby document
+    await updateDoc(lobbyDocRef, {
+      gameStatus: 'in-progress',
+      word: shuffledWords[0],
+      round: 1,
+      phase: 'HANDOFF',
+      activePlayerIndex: 0,
+      votes: {},
+      eliminatedPlayerThisRound: null,
+      winner: null,
+      votedCount: 0,
+      votingOrder,
+      players: shuffledPlayers, // Save initial player state in lobby
+    });
+  
+    // Navigation is handled by the useEffect watching the lobby status
+  };
+  
   if (isLoadingPlayers || isUserLoading) {
     return <div className="flex min-h-screen items-center justify-center"><Loader2 className="animate-spin size-8" /></div>;
   }
 
   const imposterCount = Math.max(1, Math.floor((players?.length || 0) * 0.2));
+  const isHost = user?.uid === lobby?.hostId;
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center p-4 bg-background">
@@ -136,10 +195,10 @@ export default function LobbyPage() {
             </div>
 
         </CardContent>
-        {isPlayerInLobby && (
+        {isPlayerInLobby && isHost && (
             <CardContent>
-                <Button className="w-full font-headline" disabled={(players?.length || 0) < 3}>Start Game</Button>
-                <p className="text-xs text-muted-foreground text-center mt-2">Minimum 3 players to start.</p>
+                <Button onClick={handleStartGame} className="w-full font-headline" disabled={(players?.length || 0) < 1}>Start Game</Button>
+                <p className="text-xs text-muted-foreground text-center mt-2">Minimum 1 player to start.</p>
             </CardContent>
         )}
       </Card>

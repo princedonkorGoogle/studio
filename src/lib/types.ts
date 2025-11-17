@@ -6,16 +6,23 @@ export type Player = {
   lobbyId: string;
 };
 
-export type GameState = {
-  players: Player[];
-  word: string;
-  round: number;
-  phase: 'LOBBY' | 'SETUP' | 'HANDOFF' | 'REVEAL' | 'VOTE' | 'SUMMARY' | 'GAME_OVER';
-  activePlayerIndex: number;
-  votes: Record<string, string>; // voterId -> votedForId
-  eliminatedPlayerThisRound: Player | null;
-  winner: 'imposters' | 'crewmates' | null;
-  // This helps in 'pass-the-phone' for voting
-  votingOrder: string[]; 
-  votedCount: number;
-};
+export type Lobby = {
+  id: string;
+  lobbyCode: string;
+  createdAt: string;
+  hostId: string;
+  gameStatus: 'waiting' | 'in-progress' | 'finished';
+  players?: Player[];
+  word?: string;
+  round?: number;
+  phase?: 'LOBBY' | 'SETUP' | 'HANDOFF' | 'REVEAL' | 'VOTE' | 'SUMMARY' | 'GAME_OVER';
+  activePlayerIndex?: number;
+  votes?: Record<string, string>; // voterId -> votedForId
+  eliminatedPlayerThisRound?: Player | null;
+  winner?: 'imposters' | 'crewmates' | null;
+  votingOrder?: string[];
+  votedCount?: number;
+}
+
+
+export type GameState = Lobby;

@@ -39,13 +39,12 @@ export default function LobbyPage() {
     if (!firestore || !user || !username.trim()) return;
 
     const userRef = doc(firestore, `lobbies/${lobbyId}/users`, user.uid);
-    const newPlayer = {
+    const newPlayer: Player = {
       id: user.uid,
       username: username,
       lobbyId: Array.isArray(lobbyId) ? lobbyId[0] : lobbyId,
       isImposter: false,
       isAlive: true,
-      role: 'crewmate', // Make sure to set a default role
     };
     setDocumentNonBlocking(userRef, newPlayer, { merge: true });
   };

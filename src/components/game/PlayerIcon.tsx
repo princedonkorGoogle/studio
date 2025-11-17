@@ -9,12 +9,12 @@ interface PlayerIconProps {
 }
 
 export default function PlayerIcon({ player, showRole = false }: PlayerIconProps) {
-  const initials = player.name
+  const initials = player.username
     .split(" ")
     .map((n) => n[0])
     .join("");
 
-  const roleIcon = player.role === 'imposter' ? <Swords className="size-4 text-destructive" /> : <Shield className="size-4 text-primary" />;
+  const roleIcon = player.isImposter ? <Swords className="size-4 text-destructive" /> : <Shield className="size-4 text-primary" />;
 
   return (
     <div className="flex flex-col items-center gap-2">
@@ -26,7 +26,7 @@ export default function PlayerIcon({ player, showRole = false }: PlayerIconProps
       <div className="flex items-center gap-1.5 text-center">
         {showRole && roleIcon}
         <p className={cn("font-medium font-headline text-sm truncate", !player.isAlive && "line-through text-muted-foreground")}>
-          {player.name}
+          {player.username}
         </p>
       </div>
     </div>

@@ -1,8 +1,9 @@
 export type Player = {
   id: string;
-  name: string;
-  role: 'crewmate' | 'imposter';
+  username: string;
+  isImposter: boolean;
   isAlive: boolean;
+  lobbyId: string;
 };
 
 export type GameState = {

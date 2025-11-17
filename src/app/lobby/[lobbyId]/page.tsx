@@ -3,12 +3,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useFirebase, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, doc, query } from 'firebase/firestore';
-import { QRCode } from 'qrcode.react';
+import { collection, doc } from 'firebase/firestore';
+import { QRCodeSVG } from 'qrcode.react';
 import { Player } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Loader2, UserPlus, Users, Swords, Share2, Copy } from 'lucide-react';
+import { Loader2, UserPlus, Users, Swords, Copy } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import PlayerIcon from '@/components/game/PlayerIcon';
 import { initiateAnonymousSignIn } from '@/firebase/non-blocking-login';
@@ -45,6 +45,7 @@ export default function LobbyPage() {
       lobbyId: Array.isArray(lobbyId) ? lobbyId[0] : lobbyId,
       isImposter: false,
       isAlive: true,
+      role: 'crewmate', // Make sure to set a default role
     };
     setDocumentNonBlocking(userRef, newPlayer, { merge: true });
   };
@@ -56,8 +57,10 @@ export default function LobbyPage() {
   const joinUrl = typeof window !== 'undefined' ? `${window.location.origin}/join` : '';
 
   const copyLobbyCode = () => {
-    navigator.clipboard.writeText(lobbyId as string);
-    toast({ title: 'Lobby code copied!' });
+    if (typeof lobbyId === 'string') {
+      navigator.clipboard.writeText(lobbyId);
+      toast({ title: 'Lobby code copied!' });
+    }
   };
   
   if (isLoadingPlayers || isUserLoading) {
@@ -80,7 +83,7 @@ export default function LobbyPage() {
             <div className="text-center">
               <h3 className="text-sm font-headline text-muted-foreground">Scan to Join</h3>
               <div className="bg-white p-2 rounded-md inline-block mt-2">
-                <QRCode value={`${joinUrl}?code=${lobbyId}`} size={128} />
+                <QRCodeSVG value={`${joinUrl}?code=${lobbyId}`} size={128} />
               </div>
             </div>
             <div className="text-center">

@@ -77,8 +77,8 @@ export default function LobbyPage() {
   const joinUrl = typeof window !== 'undefined' ? `${window.location.origin}/join` : '';
 
   const copyLobbyCode = () => {
-    if (typeof lobbyId === 'string') {
-      navigator.clipboard.writeText(lobbyId);
+    if (lobby?.lobbyCode) {
+      navigator.clipboard.writeText(lobby.lobbyCode);
       toast({ title: 'Lobby code copied!' });
     }
   };
@@ -90,32 +90,31 @@ export default function LobbyPage() {
     const imposterCount = Math.max(1, Math.floor(numPlayers * 0.2));
   
     const shuffledPlayers = shuffleArray(players);
-    for (let i = 0; i < imposterCount; i++) {
-      shuffledPlayers[i].isImposter = true;
-    }
-  
-    // Update each player document with their role
-    for (const player of shuffledPlayers) {
-      const playerRef = doc(firestore, `lobbies/${lobbyId}/users`, player.id);
-      await updateDoc(playerRef, { isImposter: player.isImposter });
+    const finalPlayers: Player[] = [];
+    for (let i = 0; i < shuffledPlayers.length; i++) {
+        const player = shuffledPlayers[i];
+        const isImposter = i < imposterCount;
+        const playerRef = doc(firestore, `lobbies/${lobbyId}/users`, player.id);
+        await updateDoc(playerRef, { isImposter: isImposter });
+        finalPlayers.push({ ...player, isImposter });
     }
   
     const shuffledWords = shuffleArray(WORDS);
-    const votingOrder = shuffleArray(shuffledPlayers.map(p => p.id));
+    const votingOrder = shuffleArray(finalPlayers.map(p => p.id));
   
     // Update the lobby document
     await updateDoc(lobbyDocRef, {
       gameStatus: 'in-progress',
       word: shuffledWords[0],
       round: 1,
-      phase: 'HANDOFF',
+      phase: 'ROLE_REVEAL',
       activePlayerIndex: 0,
       votes: {},
       eliminatedPlayerThisRound: null,
       winner: null,
       votedCount: 0,
       votingOrder,
-      players: shuffledPlayers, // Save initial player state in lobby
+      players: finalPlayers, // Save final player state with roles in lobby
     });
   
     // Navigation is handled by the useEffect watching the lobby status
@@ -142,7 +141,7 @@ export default function LobbyPage() {
             <div className="text-center">
               <h3 className="text-sm font-headline text-muted-foreground">Scan to Join</h3>
               <div className="bg-white p-2 rounded-md inline-block mt-2">
-                <QRCodeSVG value={`${joinUrl}?code=${lobbyId}`} size={128} />
+                <QRCodeSVG value={`${joinUrl}?code=${lobby?.lobbyCode}`} size={128} />
               </div>
             </div>
             <div className="text-center">
@@ -152,7 +151,7 @@ export default function LobbyPage() {
                 onClick={copyLobbyCode}
                 title="Copy code"
               >
-                {lobbyId} <Copy className="size-6" />
+                {lobby?.lobbyCode} <Copy className="size-6" />
               </div>
             </div>
           </div>

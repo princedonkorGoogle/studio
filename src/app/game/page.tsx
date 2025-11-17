@@ -1,9 +1,9 @@
-"use client";
+'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useFirebase } from '@/firebase';
 import { useGame } from '@/hooks/use-game';
-import TurnHandoff from '@/components/game/TurnHandoff';
 import TurnReveal from '@/components/game/TurnReveal';
 import VoteView from '@/components/game/VoteView';
 import Summary from '@/components/game/Summary';
@@ -12,73 +12,49 @@ import { Player } from '@/lib/types';
 
 export default function GamePage() {
   const router = useRouter();
-  const { 
-    gameState, 
-    setPhase, 
-    setActivePlayerIndex,
-    getAlivePlayers
-  } = useGame();
+  const { user } = useFirebase();
+  const { gameState, setPhase } = useGame();
+  const [localPlayer, setLocalPlayer] = useState<Player | null>(null);
 
   useEffect(() => {
-    if (!gameState || gameState.phase === 'LOBBY' || gameState.phase === 'SETUP' ) {
+    if (!gameState || !user) return;
+    const player = gameState.players.find(p => p.id === user.uid);
+    if (player) {
+      setLocalPlayer(player);
+    } else {
+      // If user is not a player in this game, redirect.
+      router.replace('/');
+    }
+  }, [gameState, user, router]);
+
+  useEffect(() => {
+    if (!gameState || gameState.phase === 'LOBBY') {
       router.replace('/');
     }
   }, [gameState, router]);
-  
-  if (!gameState || gameState.players.length === 0) {
+
+  if (!gameState || !localPlayer) {
     return <div className="flex min-h-screen items-center justify-center">Loading game...</div>;
   }
 
-  const { phase, activePlayerIndex, players } = gameState;
-  const alivePlayers = getAlivePlayers();
+  const { phase } = gameState;
 
-  let activePlayer: Player | undefined;
-
-  if (phase === 'VOTE') {
-    const votingPlayerId = gameState.votingOrder[activePlayerIndex];
-    activePlayer = players.find(p => p.id === votingPlayerId);
-  } else {
-    activePlayer = alivePlayers[activePlayerIndex];
-  }
-
-  if (!activePlayer) {
-    // This can happen briefly during state transitions, or if state is corrupt
-    return <div className="flex min-h-screen items-center justify-center">Loading player...</div>;
-  }
-
-  const handleRevealDone = () => {
-    if (activePlayerIndex < alivePlayers.length - 1) {
-      setActivePlayerIndex(activePlayerIndex + 1);
-      setPhase('HANDOFF');
-    } else {
-      // All players have had their turn, start voting
-      setActivePlayerIndex(0);
-      setPhase('VOTE');
-    }
-  };
-
+  // This is the individual player's view logic
   const renderPhase = () => {
     switch (phase) {
-      case 'HANDOFF':
-        return (
-          <TurnHandoff
-            player={activePlayer!}
-            onReady={() => setPhase('REVEAL')}
-            isVoting={gameState.votedCount > 0}
-          />
-        );
-      case 'REVEAL':
+      case 'ROLE_REVEAL':
         return (
           <TurnReveal
-            player={activePlayer!}
-            word={gameState.word}
-            onComplete={handleRevealDone}
+            player={localPlayer}
+            word={gameState.word || ''}
+            onComplete={() => setPhase('VOTE')} // Each player proceeds to vote after seeing their role.
+            isTimedReveal={true} // Add a timer before automatically advancing
           />
         );
       case 'VOTE':
         return (
-          <VoteView 
-            voter={activePlayer!}
+          <VoteView
+            voter={localPlayer}
           />
         );
       case 'SUMMARY':
@@ -86,7 +62,8 @@ export default function GamePage() {
       case 'GAME_OVER':
         return <GameOver />;
       default:
-        return <div>Loading...</div>;
+        // Default to a loading or waiting state if phase is not recognized
+        return <div>Waiting for the next phase...</div>;
     }
   };
 

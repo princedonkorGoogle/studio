@@ -15,7 +15,7 @@ export type Lobby = {
   players?: Player[];
   word?: string;
   round?: number;
-  phase?: 'LOBBY' | 'SETUP' | 'HANDOFF' | 'REVEAL' | 'VOTE' | 'SUMMARY' | 'GAME_OVER';
+  phase?: 'LOBBY' | 'ROLE_REVEAL' | 'VOTE' | 'SUMMARY' | 'GAME_OVER';
   activePlayerIndex?: number;
   votes?: Record<string, string>; // voterId -> votedForId
   eliminatedPlayerThisRound?: Player | null;

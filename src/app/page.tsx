@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,8 +14,8 @@ import {
 import { useGame } from "@/hooks/use-game";
 import { useFirebase } from "@/firebase";
 import { initiateAnonymousSignIn } from "@/firebase/non-blocking-login";
-import { addDocumentNonBlocking, setDocumentNonBlocking } from "@/firebase/non-blocking-updates";
-import { collection, doc } from "firebase/firestore";
+import { setDocumentNonBlocking } from "@/firebase/non-blocking-updates";
+import { doc } from "firebase/firestore";
 import { Loader2 } from "lucide-react";
 
 export default function Home() {
@@ -24,9 +24,9 @@ export default function Home() {
   const { auth, firestore, user } = useFirebase();
   const [isLoading, setIsLoading] = useState(false);
   
-  useState(() => {
+  useEffect(() => {
     resetGame();
-  });
+  }, [resetGame]);
 
   const handleCreateLobby = async () => {
     setIsLoading(true);

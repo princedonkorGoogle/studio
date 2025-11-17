@@ -206,10 +206,12 @@ export const GameStateProvider = ({ children }: { children: ReactNode }) => {
   }, [gameState, checkWinCondition, getAlivePlayers]);
   
   const resetGame = useCallback(() => {
-    localStorage.removeItem("amongUsIRLGameState");
-    setGameState(initialGameState);
-    router.push('/');
-  }, [router]);
+    if (gameState?.phase !== 'LOBBY') {
+        localStorage.removeItem("amongUsIRLGameState");
+        setGameState(initialGameState);
+        router.push('/');
+    }
+  }, [router, gameState]);
 
   const value = {
     gameState,

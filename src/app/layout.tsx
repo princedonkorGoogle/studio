@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import './globals.css';
 import { GameStateProvider } from '@/contexts/GameStateContext';
 import { Toaster } from '@/components/ui/toaster';
+import { FirebaseClientProvider } from '@/firebase';
 
 export const metadata: Metadata = {
   title: 'AmongUs IRL',
@@ -22,10 +23,12 @@ export default function RootLayout({
         <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet" />
       </head>
       <body className="font-body antialiased">
-        <GameStateProvider>
-          {children}
-          <Toaster />
-        </GameStateProvider>
+        <FirebaseClientProvider>
+          <GameStateProvider>
+            {children}
+            <Toaster />
+          </GameStateProvider>
+        </FirebaseClientProvider>
       </body>
     </html>
   );

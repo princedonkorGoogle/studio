@@ -3,8 +3,6 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Card,
   CardContent,
@@ -13,28 +11,69 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Swords, Users } from "lucide-react";
 import { useGame } from "@/hooks/use-game";
+import { useFirebase } from "@/firebase";
+import { initiateAnonymousSignIn } from "@/firebase/non-blocking-login";
+import { addDocumentNonBlocking, setDocumentNonBlocking } from "@/firebase/non-blocking-updates";
+import { collection, doc } from "firebase/firestore";
+import { Loader2 } from "lucide-react";
 
 export default function Home() {
   const router = useRouter();
-  const [numPlayers, setNumPlayers] = useState(5);
   const { resetGame } = useGame();
+  const { auth, firestore, user } = useFirebase();
+  const [isLoading, setIsLoading] = useState(false);
   
-  // Reset game state when returning to lobby
   useState(() => {
     resetGame();
   });
 
-
-  const handleStartGame = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (numPlayers >= 3) {
-      router.push(`/setup?players=${numPlayers}`);
+  const handleCreateLobby = async () => {
+    setIsLoading(true);
+    if (!firestore || !auth) {
+      console.error("Firestore or Auth not initialized");
+      setIsLoading(false);
+      return;
     }
-  };
 
-  const imposterCount = Math.max(1, Math.floor(numPlayers * 0.2));
+    let currentUser = user;
+    if (!currentUser) {
+      initiateAnonymousSignIn(auth);
+      // We can't wait for the user to be signed in here as it is non-blocking
+      // The logic will rely on onAuthStateChanged to eventually provide the user
+      // For now, we show a loader and on the next interaction the user should be available
+      // A better UX would involve listening for the sign-in to complete
+      return; 
+    }
+
+
+    const lobbyCode = Math.random().toString(36).substring(2, 8).toUpperCase();
+    const lobbyId = lobbyCode;
+    const lobbyRef = doc(firestore, "lobbies", lobbyId);
+    
+    const newLobby = {
+      id: lobbyId,
+      lobbyCode: lobbyCode,
+      createdAt: new Date().toISOString(),
+      hostId: currentUser.uid,
+      gameStatus: "waiting",
+    };
+
+    setDocumentNonBlocking(lobbyRef, newLobby, { merge: true });
+
+    const userRef = doc(firestore, `lobbies/${lobbyId}/users`, currentUser.uid);
+    const newUser = {
+      id: currentUser.uid,
+      username: "Host", // Default username for host
+      lobbyId: lobbyId,
+      isImposter: false,
+      isAlive: true,
+    };
+
+    setDocumentNonBlocking(userRef, newUser, { merge: true });
+
+    router.push(`/lobby/${lobbyCode}`);
+  };
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center p-4 bg-background">
@@ -47,51 +86,37 @@ export default function Home() {
             The social deduction game, now in your living room.
           </CardDescription>
         </CardHeader>
-        <form onSubmit={handleStartGame}>
-          <CardContent className="space-y-6">
-            <div className="space-y-2">
-              <Label htmlFor="numPlayers" className="font-headline">
-                Number of Players
-              </Label>
-              <Input
-                id="numPlayers"
-                type="number"
-                value={numPlayers}
-                onChange={(e) => setNumPlayers(parseInt(e.target.value, 10))}
-                min="3"
-                max="20"
-                required
-                className="text-center text-lg"
-              />
-            </div>
-            <div className="flex justify-around text-center">
-              <div className="flex flex-col items-center space-y-1">
-                <Users className="text-accent" />
-                <p className="font-bold text-2xl font-headline">{numPlayers || 0}</p>
-                <p className="text-xs text-muted-foreground">Players</p>
-              </div>
-              <div className="flex flex-col items-center space-y-1">
-                <Swords className="text-destructive" />
-                <p className="font-bold text-2xl font-headline">{imposterCount}</p>
-                <p className="text-xs text-muted-foreground">Imposters</p>
-              </div>
-            </div>
+          <CardContent>
+             <p className="text-center text-muted-foreground mb-4">
+                Start a new game and invite your friends!
+             </p>
           </CardContent>
           <CardFooter>
             <Button
-              type="submit"
+              onClick={handleCreateLobby}
               className="w-full font-headline text-lg"
-              disabled={numPlayers < 3}
+              disabled={isLoading}
               size="lg"
             >
-              Create Lobby
+              {isLoading ? <Loader2 className="animate-spin" /> : "Create Game Lobby"}
             </Button>
           </CardFooter>
-        </form>
       </Card>
-      <footer className="mt-8 text-xs text-muted-foreground">
-        <p>Min 3 players required to start.</p>
-      </footer>
+       <div className="mt-8 w-full max-w-md">
+          <Card>
+            <CardHeader>
+                <CardTitle>Join a Game</CardTitle>
+                <CardDescription>
+                    Got a lobby code? Join a game your friend started.
+                </CardDescription>
+            </CardHeader>
+            <CardContent>
+                <Button onClick={() => router.push('/join')} className="w-full" variant="secondary">
+                    Join Game
+                </Button>
+            </CardContent>
+          </Card>
+      </div>
     </main>
   );
 }

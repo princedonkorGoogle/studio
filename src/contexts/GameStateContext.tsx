@@ -5,6 +5,7 @@ import { GameState, Player, Lobby } from "@/lib/types";
 import { useFirebase, useDoc, useMemoFirebase } from "@/firebase";
 import { useRouter, useParams } from "next/navigation";
 import { doc, updateDoc, collection } from "firebase/firestore";
+import { WORDS } from "@/lib/words";
 
 const initialGameState: GameState = {
   players: [],
@@ -101,12 +102,13 @@ export const GameStateProvider = ({ children }: { children: ReactNode }) => {
     const newVotedCount = gameState.votedCount + 1;
     updateGameState({ votes: newVotes, votedCount: newVotedCount });
     
-    if(newVotedCount < getAlivePlayers().length) {
+    const allVotesIn = newVotedCount >= getAlivePlayers().length;
+
+    if(!allVotesIn) {
         setActivePlayerIndex(gameState.activePlayerIndex + 1);
         setPhase('HANDOFF');
-    } else {
-        tallyVotes();
     }
+    // The tally is now triggered by a timer on the VoteView component
   }, [gameState, getAlivePlayers, updateGameState]);
 
   const tallyVotes = useCallback(() => {

@@ -48,7 +48,6 @@ export default function GamePage() {
             player={localPlayer}
             word={gameState.word || ''}
             onComplete={() => setPhase('VOTE')} // Each player proceeds to vote after seeing their role.
-            isTimedReveal={true} // Add a timer before automatically advancing
           />
         );
       case 'VOTE':

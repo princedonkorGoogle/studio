@@ -21,7 +21,7 @@ interface TurnRevealProps {
   isTimedReveal?: boolean;
 }
 
-const REVEAL_DURATION_S = 10;
+const REVEAL_DURATION_S = 20;
 
 export default function TurnReveal({
   player,

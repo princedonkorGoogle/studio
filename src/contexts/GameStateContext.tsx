@@ -79,7 +79,7 @@ export const GameStateProvider = ({ children }: { children: ReactNode }) => {
       if (lobbyDocRef) {
         updateDoc(lobbyDocRef, newState);
       }
-      setGameState(prev => (prev ? { ...prev, ...newState } : null));
+      // No local state update here, will be handled by the Firestore listener
     },
     [lobbyDocRef]
   );
@@ -102,24 +102,33 @@ export const GameStateProvider = ({ children }: { children: ReactNode }) => {
 
     if (aliveImposters.length === 0) {
       updateGameState({ winner: 'crewmates', phase: 'GAME_OVER' });
+      return true;
     } else if (aliveImposters.length >= alivePlayers.length - aliveImposters.length) {
       updateGameState({ winner: 'imposters', phase: 'GAME_OVER' });
+      return true;
     }
+    return false;
   }, [gameState, getAlivePlayers, updateGameState]);
 
   const castVote = useCallback(
     (voterId: string, votedForId: string) => {
-      if (!gameState) return;
+      if (!gameState || !lobbyDocRef) return;
 
       const newVotes = { ...gameState.votes, [voterId]: votedForId };
       const newVotedCount = (gameState.votedCount || 0) + 1;
-      updateGameState({ votes: newVotes, votedCount: newVotedCount });
+      
+      // Directly update Firestore
+      updateDoc(lobbyDocRef, {
+        votes: newVotes,
+        votedCount: newVotedCount,
+      });
+
     },
-    [gameState, updateGameState]
+    [gameState, lobbyDocRef]
   );
 
   const tallyVotes = useCallback(() => {
-    if (!gameState || !gameState.votes) return;
+    if (!gameState || !gameState.votes || !lobbyDocRef) return;
 
     const voteCounts: Record<string, number> = {};
     Object.values(gameState.votes).forEach(votedId => {
@@ -138,27 +147,29 @@ export const GameStateProvider = ({ children }: { children: ReactNode }) => {
     }
 
     let eliminatedPlayer: Player | null = null;
+    let newPlayersState = gameState.players;
+
     if (playersToEliminate.length === 1 && gameState.players) {
       const eliminatedId = playersToEliminate[0];
-      const newPlayers = gameState.players.map(p =>
+      newPlayersState = gameState.players.map(p =>
         p.id === eliminatedId ? { ...p, isAlive: false } : p
       );
       eliminatedPlayer = gameState.players.find(p => p.id === eliminatedId) || null;
-      updateGameState({ players: newPlayers, eliminatedPlayerThisRound: eliminatedPlayer });
-    } else {
-      updateGameState({ eliminatedPlayerThisRound: null });
     }
+    
+    updateDoc(lobbyDocRef, {
+        players: newPlayersState,
+        eliminatedPlayerThisRound: eliminatedPlayer,
+        phase: 'SUMMARY'
+    });
 
-    setPhase('SUMMARY');
-  }, [gameState, updateGameState]);
+  }, [gameState, lobbyDocRef]);
 
   const startNextRound = useCallback(() => {
-    if (!gameState) return;
+    if (!gameState || !lobbyDocRef) return;
 
-    checkWinCondition();
-
-    if (gameState.winner) {
-      return;
+    if (checkWinCondition()) {
+        return;
     }
 
     const shuffledWords = shuffleArray(WORDS);
@@ -168,7 +179,7 @@ export const GameStateProvider = ({ children }: { children: ReactNode }) => {
     const alivePlayers = getAlivePlayers();
     const newVotingOrder = shuffleArray(alivePlayers.map(p => p.id));
 
-    updateGameState({
+    updateDoc(lobbyDocRef, {
       round: newRound,
       word: newWord,
       phase: 'ROLE_REVEAL',
@@ -177,15 +188,22 @@ export const GameStateProvider = ({ children }: { children: ReactNode }) => {
       votedCount: 0,
       votingOrder: newVotingOrder,
     });
-  }, [gameState, checkWinCondition, getAlivePlayers, updateGameState]);
+  }, [gameState, checkWinCondition, getAlivePlayers, lobbyDocRef]);
 
   const resetGame = useCallback(async () => {
     if (lobbyDocRef) {
-      await updateDoc(lobbyDocRef, { gameStatus: 'waiting', phase: 'LOBBY' });
+      await updateDoc(lobbyDocRef, { 
+          gameStatus: 'waiting', 
+          phase: 'LOBBY',
+          winner: null,
+          round: 0,
+          votes: {},
+          votedCount: 0,
+          eliminatedPlayerThisRound: null
+      });
     }
-    // No need to reset local state here as leaving the page/re-joining will fetch it
-    router.push('/');
-  }, [router, lobbyDocRef]);
+    router.push(`/lobby/${lobbyId}`);
+  }, [router, lobbyDocRef, lobbyId]);
 
   const value = {
     gameState,

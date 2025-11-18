@@ -16,13 +16,7 @@ import { useEffect } from "react";
 import { Player } from "@/lib/types";
 
 export default function Summary() {
-  const { gameState, startNextRound, setPhase, getAlivePlayers, getImposters } = useGame();
-
-  useEffect(() => {
-    // This will trigger the win condition check within the context
-    startNextRound();
-  }, []);
-
+  const { gameState, setPhase, getAlivePlayers, getImposters, startNextRound } = useGame();
 
   if (!gameState) return null;
 
@@ -32,8 +26,7 @@ export default function Summary() {
     if (winner) {
       setPhase('GAME_OVER');
     } else {
-      // The startNextRound in useEffect has already prepared the next round state
-      setPhase('HANDOFF');
+      startNextRound();
     }
   };
 

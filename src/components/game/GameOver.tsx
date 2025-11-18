@@ -12,16 +12,26 @@ import {
 import { Button } from "@/components/ui/button";
 import { Crown, Ghost, Shield, Swords } from "lucide-react";
 import PlayerIcon from "./PlayerIcon";
+import { useRouter } from "next/navigation";
 
 export default function GameOver() {
   const { gameState, resetGame, getImposters } = useGame();
+  const router = useRouter();
 
   if (!gameState || !gameState.winner) {
     return null;
   }
 
-  const { winner } = gameState;
+  const { winner, lobbyId } = gameState;
   const imposters = getImposters();
+
+  const handlePlayAgain = () => {
+    if (lobbyId) {
+      resetGame();
+    } else {
+      router.push('/');
+    }
+  }
 
   const WinIcon =
     winner === "crewmates" ? (
@@ -52,7 +62,7 @@ export default function GameOver() {
         </div>
       </CardContent>
       <CardFooter>
-        <Button onClick={resetGame} className="w-full font-headline">
+        <Button onClick={handlePlayAgain} className="w-full font-headline">
           Play Again
         </Button>
       </CardFooter>

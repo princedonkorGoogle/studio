@@ -11,7 +11,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { useGame } from "@/hooks/use-game";
 import { useFirebase } from "@/firebase";
 import { initiateAnonymousSignIn } from "@/firebase/non-blocking-login";
 import { setDocumentNonBlocking } from "@/firebase/non-blocking-updates";
@@ -20,14 +19,9 @@ import { Loader2 } from "lucide-react";
 
 export default function Home() {
   const router = useRouter();
-  const { resetGame } = useGame();
   const { auth, firestore, user } = useFirebase();
   const [isLoading, setIsLoading] = useState(false);
   
-  useEffect(() => {
-    resetGame();
-  }, [resetGame]);
-
   const handleCreateLobby = async () => {
     setIsLoading(true);
     if (!firestore || !auth) {
@@ -57,6 +51,7 @@ export default function Home() {
       createdAt: new Date().toISOString(),
       hostId: currentUser.uid,
       gameStatus: "waiting",
+      phase: "LOBBY"
     };
 
     setDocumentNonBlocking(lobbyRef, newLobby, { merge: true });

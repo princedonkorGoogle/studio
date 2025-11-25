@@ -9,6 +9,8 @@ interface PlayerIconProps {
 }
 
 export default function PlayerIcon({ player, showRole = false }: PlayerIconProps) {
+  if (!player) return null;
+
   const initials = player.username
     .split(" ")
     .map((n) => n[0])

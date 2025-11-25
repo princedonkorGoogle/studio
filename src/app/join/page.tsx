@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { Suspense, useEffect, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useFirebase } from '@/firebase';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
@@ -11,12 +11,20 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
-export default function JoinPage() {
+function JoinPageContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { firestore } = useFirebase();
   const [lobbyCode, setLobbyCode] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
+
+  useEffect(() => {
+    const codeFromUrl = searchParams.get('code');
+    if (codeFromUrl) {
+      setLobbyCode(codeFromUrl.toUpperCase());
+    }
+  }, [searchParams]);
 
   const handleJoinLobby = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -74,7 +82,7 @@ export default function JoinPage() {
             </div>
           </CardContent>
           <CardFooter>
-            <Button type="submit" className="w-full" disabled={isLoading}>
+            <Button type="submit" className="w-full" disabled={isLoading || !lobbyCode.trim()}>
               {isLoading ? <Loader2 className="animate-spin" /> : 'Join Lobby'}
             </Button>
           </CardFooter>
@@ -82,4 +90,12 @@ export default function JoinPage() {
       </Card>
     </main>
   );
+}
+
+export default function JoinPage() {
+  return (
+    <Suspense fallback={<div className="flex min-h-screen items-center justify-center">Loading...</div>}>
+      <JoinPageContent />
+    </Suspense>
+  )
 }

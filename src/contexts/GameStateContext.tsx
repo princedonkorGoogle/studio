@@ -64,22 +64,13 @@ export const GameStateProvider = ({ children }: { children: ReactNode }) => {
     return doc(firestore, 'lobbies', lobbyId);
   }, [firestore, lobbyId]);
 
-  const { data: lobbyData, isLoading: isLobbyLoading } = useDoc<GameState>(lobbyDocRef);
-
-  const [gameState, setGameState] = useState<GameState | null>(lobbyData);
-
-  useEffect(() => {
-    if (lobbyData) {
-      setGameState(lobbyData);
-    }
-  }, [lobbyData]);
+  const { data: gameState, isLoading: isLobbyLoading } = useDoc<GameState>(lobbyDocRef);
 
   const updateGameState = useCallback(
     (newState: Partial<GameState>) => {
       if (lobbyDocRef) {
         updateDoc(lobbyDocRef, newState);
       }
-      // No local state update here, will be handled by the Firestore listener
     },
     [lobbyDocRef]
   );
@@ -95,7 +86,7 @@ export const GameStateProvider = ({ children }: { children: ReactNode }) => {
   }, [gameState]);
 
   const checkWinCondition = useCallback(() => {
-    if (!gameState) return;
+    if (!gameState) return false;
 
     const alivePlayers = getAlivePlayers();
     const aliveImposters = alivePlayers.filter(p => p.isImposter);
@@ -103,7 +94,8 @@ export const GameStateProvider = ({ children }: { children: ReactNode }) => {
     if (aliveImposters.length === 0) {
       updateGameState({ winner: 'crewmates', phase: 'GAME_OVER' });
       return true;
-    } else if (aliveImposters.length >= alivePlayers.length - aliveImposters.length) {
+    }
+    if (aliveImposters.length >= alivePlayers.length - aliveImposters.length) {
       updateGameState({ winner: 'imposters', phase: 'GAME_OVER' });
       return true;
     }
@@ -116,14 +108,12 @@ export const GameStateProvider = ({ children }: { children: ReactNode }) => {
 
       const currentVotes = gameState.votes || {};
       if (currentVotes[voterId]) {
-        // Player has already voted, do nothing.
-        return;
+        return; // Player has already voted
       }
       
       const newVotes = { ...currentVotes, [voterId]: votedForId };
       const newVotedCount = Object.keys(newVotes).length;
       
-      // Directly update Firestore
       updateDoc(lobbyDocRef, {
         votes: newVotes,
         votedCount: newVotedCount,
@@ -135,6 +125,11 @@ export const GameStateProvider = ({ children }: { children: ReactNode }) => {
 
   const tallyVotes = useCallback(() => {
     if (!gameState || !gameState.votes || !lobbyDocRef) return;
+
+    // This logic should only be run once, ideally by the host.
+    // A simple check can prevent multiple updates.
+    if (gameState.phase !== 'VOTE') return;
+
 
     const voteCounts: Record<string, number> = {};
     Object.values(gameState.votes).forEach(votedId => {
@@ -198,9 +193,17 @@ export const GameStateProvider = ({ children }: { children: ReactNode }) => {
 
   const resetGame = useCallback(async () => {
     if (lobbyDocRef) {
+      // Get current players to reset their isAlive and isImposter status for the next game
+      const currentPlayers = gameState?.players?.map(p => ({
+          ...p,
+          isAlive: true,
+          isImposter: false,
+      })) || [];
+
       await updateDoc(lobbyDocRef, { 
           gameStatus: 'waiting', 
           phase: 'LOBBY',
+          players: currentPlayers,
           winner: null,
           round: 0,
           votes: {},
@@ -209,7 +212,7 @@ export const GameStateProvider = ({ children }: { children: ReactNode }) => {
       });
     }
     router.push(`/lobby/${lobbyId}`);
-  }, [router, lobbyDocRef, lobbyId]);
+  }, [router, lobbyDocRef, lobbyId, gameState]);
 
   const value = {
     gameState,
@@ -229,3 +232,5 @@ export const GameStateProvider = ({ children }: { children: ReactNode }) => {
     </GameStateContext.Provider>
   );
 };
+
+    

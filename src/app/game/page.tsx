@@ -9,6 +9,8 @@ import VoteView from '@/components/game/VoteView';
 import Summary from '@/components/game/Summary';
 import GameOver from '@/components/game/GameOver';
 import { Player } from '@/lib/types';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Ghost } from 'lucide-react';
 
 export default function GamePage() {
   const router = useRouter();
@@ -41,6 +43,31 @@ export default function GamePage() {
 
   // This is the individual player's view logic
   const renderPhase = () => {
+    // If player is dead, they just spectate
+    if (!localPlayer.isAlive) {
+      // Allow them to see summary and game over, otherwise show eliminated screen
+      if (phase === 'SUMMARY') {
+        return <Summary />;
+      }
+      if (phase === 'GAME_OVER') {
+        return <GameOver />;
+      }
+      return (
+        <Card className="w-full max-w-md text-center">
+            <CardHeader>
+                <div className="flex flex-col items-center gap-4">
+                    <Ghost className="size-16" />
+                    <CardTitle className="font-headline text-3xl">You have been eliminated!</CardTitle>
+                </div>
+            </CardHeader>
+            <CardContent>
+                <p>You can no longer vote. Watch the rest of the game to see who wins.</p>
+            </CardContent>
+        </Card>
+      )
+    }
+
+
     switch (phase) {
       case 'ROLE_REVEAL':
         return (

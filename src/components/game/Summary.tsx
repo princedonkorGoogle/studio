@@ -44,7 +44,7 @@ export default function Summary() {
       <CardContent className="space-y-6">
         {eliminatedPlayerThisRound ? (
           <div className="flex flex-col items-center gap-2 rounded-lg border p-4">
-            <PlayerIcon player={eliminatedPlayerThisRound} />
+            <PlayerIcon player={eliminatedPlayerThisRound} showRole={true} />
             <p className="text-lg">
               <span className="font-bold">{eliminatedPlayerThisRound.username}</span> was{" "}
               {eliminatedPlayerThisRound.isImposter ? (

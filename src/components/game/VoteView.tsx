@@ -36,21 +36,28 @@ export default function VoteView({ voter }: VoteViewProps) {
   const allVotesIn = (gameState.votedCount || 0) >= alivePlayers.length;
 
   useEffect(() => {
+    let interval: NodeJS.Timeout | null = null;
     if (allVotesIn) {
-      const interval = setInterval(() => {
+      interval = setInterval(() => {
         setTimer(prev => {
           if (prev <= 1) {
-            clearInterval(interval);
+            if(interval) clearInterval(interval);
+            // This should only be called by one client, ideally the host.
+            // For now, any client can trigger it. A more robust solution
+            // would involve a Cloud Function or have the host manage this transition.
             tallyVotes();
             return 0;
           }
           return prev - 1;
         });
       }, 1000);
-
-      return () => clearInterval(interval);
     }
+
+    return () => {
+      if (interval) clearInterval(interval);
+    };
   }, [allVotesIn, tallyVotes]);
+
 
   const handleVote = (targetId: string) => {
     if (hasVoted) return;

@@ -27,7 +27,7 @@ const initialGameState: GameState = {
 
 interface GameContextType {
   gameState: GameState | null;
-  lobbyId: string | string[] | null;
+  lobbyId: string | null;
   setPhase: (phase: GameState['phase']) => void;
   castVote: (voterId: string, votedForId: string) => void;
   tallyVotes: () => void;
@@ -114,8 +114,14 @@ export const GameStateProvider = ({ children }: { children: ReactNode }) => {
     (voterId: string, votedForId: string) => {
       if (!gameState || !lobbyDocRef) return;
 
-      const newVotes = { ...gameState.votes, [voterId]: votedForId };
-      const newVotedCount = (gameState.votedCount || 0) + 1;
+      const currentVotes = gameState.votes || {};
+      if (currentVotes[voterId]) {
+        // Player has already voted, do nothing.
+        return;
+      }
+      
+      const newVotes = { ...currentVotes, [voterId]: votedForId };
+      const newVotedCount = Object.keys(newVotes).length;
       
       // Directly update Firestore
       updateDoc(lobbyDocRef, {

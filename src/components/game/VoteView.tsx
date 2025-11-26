@@ -25,7 +25,7 @@ export default function VoteView({ voter }: VoteViewProps) {
   const { user } = useFirebase();
   const { gameState, getAlivePlayers, castVote, tallyVotes } = useGame();
   const { toast } = useToast();
-  const [timer, setTimer] = useState(30);
+  const [timer, setTimer] = useState(5);
 
   if (!gameState || !user) return null;
   
@@ -68,7 +68,7 @@ export default function VoteView({ voter }: VoteViewProps) {
     });
   };
 
-  const progressPercentage = (timer / 30) * 100;
+  const progressPercentage = (timer / 5) * 100;
 
   return (
     <Card className="w-full max-w-lg text-center animate-in fade-in duration-500">

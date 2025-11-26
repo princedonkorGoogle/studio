@@ -33,7 +33,7 @@ service cloud.firestore {
      * @path /lobbies/{lobbyId}
      * @allow (create) - User with auth creates a new lobby with hostId matching auth.uid.
      * @allow (get, list) - Any user can read lobby details.
-     * @allow (update) - The lobby host can update any field. A player in the lobby can only update vote fields.
+     * @allow (update) - The lobby host can update any field. A player in the lobby can only update vote and ready fields.
      * @allow (delete) - Only the user who created the lobby (host) can delete it.
      * @deny (create) - User attempts to create a lobby with a hostId that doesn't match their auth.uid.
      * @principle Enforces ownership for updates and deletes, allows public reads.
@@ -45,7 +45,7 @@ service cloud.firestore {
         isLobbyOwner(lobbyId) || 
         (
           isPlayerInLobby(lobbyId, request.auth.uid) &&
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['votes', 'votedCount'])
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['votes', 'votedCount', 'readyPlayerIds'])
         )
       );
       allow delete: if isSignedIn() && isLobbyOwner(lobbyId);
@@ -145,5 +145,3 @@ service cloud.firestore {
     }
   }
 }
-
-    

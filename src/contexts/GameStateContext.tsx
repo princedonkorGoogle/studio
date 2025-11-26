@@ -98,7 +98,7 @@ export const GameStateProvider = ({ children }: { children: ReactNode }) => {
         setPhase('VOTE');
       }
     }
-  }, [gameState, getAlivePlayers]);
+  }, [gameState, getAlivePlayers, setPhase]);
 
 
   const playerIsReady = useCallback(() => {
@@ -238,7 +238,11 @@ export const GameStateProvider = ({ children }: { children: ReactNode }) => {
           readyPlayerIds: [],
       });
     }
-    router.push(`/lobby/${lobbyId}`);
+    if (lobbyId) {
+      router.push(`/lobby/${lobbyId}`);
+    } else {
+      router.push('/');
+    }
   }, [router, lobbyDocRef, lobbyId, gameState]);
 
   const value = {

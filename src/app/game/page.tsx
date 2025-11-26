@@ -46,9 +46,6 @@ export default function GamePage() {
     // If player is dead, they just spectate
     if (!localPlayer.isAlive) {
       // Allow them to see summary and game over, otherwise show eliminated screen
-      if (phase === 'SUMMARY') {
-        return <Summary />;
-      }
       if (phase === 'GAME_OVER') {
         return <GameOver />;
       }
@@ -61,7 +58,7 @@ export default function GamePage() {
                 </div>
             </CardHeader>
             <CardContent>
-                <p>You can no longer vote. Watch the rest of the game to see who wins.</p>
+                <p>You can no longer vote. Wait for the game to end to see who wins.</p>
             </CardContent>
         </Card>
       )

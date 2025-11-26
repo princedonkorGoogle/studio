@@ -4,7 +4,7 @@ import React, { createContext, useState, useEffect, ReactNode, useCallback } fro
 import { GameState, Player } from '@/lib/types';
 import { useFirebase, useDoc, useMemoFirebase } from '@/firebase';
 import { useRouter, useParams } from 'next/navigation';
-import { doc, updateDoc } from 'firebase/firestore';
+import { doc, updateDoc, arrayUnion } from 'firebase/firestore';
 import { WORDS } from '@/lib/words';
 
 const initialGameState: GameState = {
@@ -23,12 +23,14 @@ const initialGameState: GameState = {
   winner: null,
   votingOrder: [],
   votedCount: 0,
+  readyPlayerIds: [],
 };
 
 interface GameContextType {
   gameState: GameState | null;
   lobbyId: string | null;
   setPhase: (phase: GameState['phase']) => void;
+  playerIsReady: () => void;
   castVote: (voterId: string, votedForId: string) => void;
   tallyVotes: () => void;
   startNextRound: () => void;
@@ -80,10 +82,33 @@ export const GameStateProvider = ({ children }: { children: ReactNode }) => {
   const getAlivePlayers = useCallback(() => {
     return gameState?.players?.filter(p => p.isAlive) || [];
   }, [gameState]);
-
+  
   const getImposters = useCallback(() => {
     return gameState?.players?.filter(p => p.isImposter) || [];
   }, [gameState]);
+
+  useEffect(() => {
+    if (!gameState) return;
+    
+    // Check if all players are ready to start voting
+    if (gameState.phase === 'ROLE_REVEAL') {
+      const alivePlayers = getAlivePlayers();
+      const readyPlayers = gameState.readyPlayerIds || [];
+      if (alivePlayers.length > 0 && readyPlayers.length === alivePlayers.length) {
+        setPhase('VOTE');
+      }
+    }
+  }, [gameState, getAlivePlayers]);
+
+
+  const playerIsReady = useCallback(() => {
+    if (user && lobbyDocRef) {
+        updateDoc(lobbyDocRef, {
+            readyPlayerIds: arrayUnion(user.uid)
+        });
+    }
+  }, [user, lobbyDocRef]);
+
 
   const checkWinCondition = useCallback(() => {
     if (!gameState) return false;
@@ -188,6 +213,7 @@ export const GameStateProvider = ({ children }: { children: ReactNode }) => {
       eliminatedPlayerThisRound: null,
       votedCount: 0,
       votingOrder: newVotingOrder,
+      readyPlayerIds: [], // Reset ready players for the new round
     });
   }, [gameState, checkWinCondition, getAlivePlayers, lobbyDocRef]);
 
@@ -208,7 +234,8 @@ export const GameStateProvider = ({ children }: { children: ReactNode }) => {
           round: 0,
           votes: {},
           votedCount: 0,
-          eliminatedPlayerThisRound: null
+          eliminatedPlayerThisRound: null,
+          readyPlayerIds: [],
       });
     }
     router.push(`/lobby/${lobbyId}`);
@@ -218,6 +245,7 @@ export const GameStateProvider = ({ children }: { children: ReactNode }) => {
     gameState,
     lobbyId: lobbyId,
     setPhase,
+    playerIsReady,
     castVote,
     tallyVotes,
     startNextRound,
@@ -232,5 +260,3 @@ export const GameStateProvider = ({ children }: { children: ReactNode }) => {
     </GameStateContext.Provider>
   );
 };
-
-    

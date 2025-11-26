@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { Player } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import {
@@ -10,27 +11,35 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { Shield, Swords, Users } from 'lucide-react';
+import { Shield, Swords, Users, CheckCircle, Hourglass } from 'lucide-react';
 import PlayerIcon from './PlayerIcon';
 import { useGame } from '@/hooks/use-game';
+import { useFirebase } from '@/firebase';
 
 interface TurnRevealProps {
   player: Player;
   word: string;
-  onComplete: () => void;
 }
 
 export default function TurnReveal({
   player,
   word,
-  onComplete,
 }: TurnRevealProps) {
-  const { getImposters } = useGame();
+  const { gameState, getImposters, playerIsReady, getAlivePlayers } = useGame();
+  const { user } = useFirebase();
+
+  if (!gameState || !user) return null;
+
   const isImposter = player.isImposter;
   const imposters = getImposters();
+  const readyPlayerIds = gameState.readyPlayerIds || [];
+  const hasClickedReady = readyPlayerIds.includes(user.uid);
+  const alivePlayers = getAlivePlayers();
 
-  const handleComplete = () => {
-    onComplete();
+  const handleReady = () => {
+    if (!hasClickedReady) {
+      playerIsReady();
+    }
   };
 
   const RoleIcon = isImposter ? (
@@ -38,6 +47,23 @@ export default function TurnReveal({
   ) : (
     <Shield className="size-8 text-primary" />
   );
+
+  if (hasClickedReady) {
+    return (
+        <Card className="w-full max-w-md text-center">
+            <CardHeader>
+                <div className="flex flex-col items-center gap-2">
+                    <Hourglass className="size-12 animate-spin"/>
+                    <CardTitle className="font-headline text-3xl">Waiting...</CardTitle>
+                </div>
+            </CardHeader>
+            <CardContent>
+                <p>Waiting for other players to get ready.</p>
+                <p className="font-bold text-lg mt-2">{readyPlayerIds.length} of {alivePlayers.length} players ready</p>
+            </CardContent>
+        </Card>
+    )
+  }
 
   return (
     <Card className="w-full max-w-md text-center animate-in fade-in duration-500">
@@ -90,7 +116,7 @@ export default function TurnReveal({
         )}
       </CardContent>
       <CardFooter className="flex flex-col gap-4">
-        <Button onClick={handleComplete} className="w-full font-headline">
+        <Button onClick={handleReady} className="w-full font-headline">
           I'm Ready to Vote
         </Button>
       </CardFooter>

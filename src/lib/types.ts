@@ -22,6 +22,7 @@ export type Lobby = {
   winner?: 'imposters' | 'crewmates' | null;
   votingOrder?: string[];
   votedCount?: number;
+  readyPlayerIds?: string[];
 }
 
 

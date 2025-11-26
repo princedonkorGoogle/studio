@@ -20,7 +20,7 @@ export default function GamePage() {
 
   useEffect(() => {
     if (!gameState || !user) return;
-    const player = gameState.players.find(p => p.id === user.uid);
+    const player = gameState.players?.find(p => p.id === user.uid);
     if (player) {
       setLocalPlayer(player);
     } else {
@@ -74,7 +74,6 @@ export default function GamePage() {
           <TurnReveal
             player={localPlayer}
             word={gameState.word || ''}
-            onComplete={() => setPhase('VOTE')} // Each player proceeds to vote after seeing their role.
           />
         );
       case 'VOTE':

@@ -1,6 +1,5 @@
 'use client';
 
-import { useState } from 'react';
 import { Player } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import {
@@ -11,7 +10,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { Shield, Swords, Users, CheckCircle, Hourglass } from 'lucide-react';
+import { Shield, Swords, Users, Hourglass } from 'lucide-react';
 import PlayerIcon from './PlayerIcon';
 import { useGame } from '@/hooks/use-game';
 import { useFirebase } from '@/firebase';

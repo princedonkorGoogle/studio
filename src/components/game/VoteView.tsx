@@ -32,7 +32,8 @@ export default function VoteView({ voter }: VoteViewProps) {
   const hasVoted = gameState.votes && user.uid in gameState.votes;
 
   const alivePlayers = getAlivePlayers();
-  const potentialTargets = alivePlayers.filter(p => p.id !== voter.id);
+  // All players are potential targets, but we disable voting for dead ones
+  const potentialTargets = (gameState.players || []).filter(p => p.id !== voter.id);
   const allVotesIn = (gameState.votedCount || 0) >= alivePlayers.length;
 
   useEffect(() => {
@@ -42,9 +43,6 @@ export default function VoteView({ voter }: VoteViewProps) {
         setTimer(prev => {
           if (prev <= 1) {
             if(interval) clearInterval(interval);
-            // This should only be called by one client, ideally the host.
-            // For now, any client can trigger it. A more robust solution
-            // would involve a Cloud Function or have the host manage this transition.
             tallyVotes();
             return 0;
           }
@@ -59,9 +57,9 @@ export default function VoteView({ voter }: VoteViewProps) {
   }, [allVotesIn, tallyVotes]);
 
 
-  const handleVote = (targetId: string) => {
-    if (hasVoted) return;
-    castVote(voter.id, targetId);
+  const handleVote = (target: Player) => {
+    if (hasVoted || !target.isAlive) return;
+    castVote(voter.id, target.id);
     toast({
       title: 'Vote Cast',
       description: `Your vote has been secretly recorded.`,
@@ -108,7 +106,8 @@ export default function VoteView({ voter }: VoteViewProps) {
                 key={player.id}
                 variant="outline"
                 className="h-auto p-4"
-                onClick={() => handleVote(player.id)}
+                onClick={() => handleVote(player)}
+                disabled={!player.isAlive}
               >
                 <PlayerIcon player={player} />
               </Button>

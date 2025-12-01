@@ -71,7 +71,7 @@ export default function Summary() {
       </CardContent>
       <CardFooter>
         <Button onClick={handleContinue} className="w-full font-headline">
-            {winner ? "See Results" : `Start Round ${gameState.round + 1}`}
+            {winner ? "See Results" : `Start Round ${(gameState.round || 0) + 1}`}
         </Button>
       </CardFooter>
     </Card>

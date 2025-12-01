@@ -110,22 +110,22 @@ export const GameStateProvider = ({ children }: { children: ReactNode }) => {
   }, [user, lobbyDocRef]);
 
 
-  const checkWinCondition = useCallback(() => {
-    if (!gameState) return false;
+  const checkWinCondition = useCallback((players: Player[]) => {
+    if (!lobbyDocRef) return false;
 
-    const alivePlayers = getAlivePlayers();
+    const alivePlayers = players.filter(p => p.isAlive);
     const aliveImposters = alivePlayers.filter(p => p.isImposter);
 
     if (aliveImposters.length === 0) {
-      updateGameState({ winner: 'crewmates', phase: 'GAME_OVER' });
+      updateGameState({ winner: 'crewmates' });
       return true;
     }
     if (aliveImposters.length >= alivePlayers.length - aliveImposters.length) {
-      updateGameState({ winner: 'imposters', phase: 'GAME_OVER' });
+      updateGameState({ winner: 'imposters' });
       return true;
     }
     return false;
-  }, [gameState, getAlivePlayers, updateGameState]);
+  }, [lobbyDocRef, updateGameState]);
 
   const castVote = useCallback(
     (voterId: string, votedForId: string) => {
@@ -151,10 +151,7 @@ export const GameStateProvider = ({ children }: { children: ReactNode }) => {
   const tallyVotes = useCallback(() => {
     if (!gameState || !gameState.votes || !lobbyDocRef) return;
 
-    // This logic should only be run once, ideally by the host.
-    // A simple check can prevent multiple updates.
     if (gameState.phase !== 'VOTE') return;
-
 
     const voteCounts: Record<string, number> = {};
     Object.values(gameState.votes).forEach(votedId => {
@@ -183,18 +180,20 @@ export const GameStateProvider = ({ children }: { children: ReactNode }) => {
       eliminatedPlayer = gameState.players.find(p => p.id === eliminatedId) || null;
     }
     
+    const isGameOver = checkWinCondition(newPlayersState || []);
+
     updateDoc(lobbyDocRef, {
         players: newPlayersState,
         eliminatedPlayerThisRound: eliminatedPlayer,
-        phase: 'SUMMARY'
+        phase: isGameOver ? 'SUMMARY' : 'SUMMARY' // Always go to summary, summary will check for winner
     });
 
-  }, [gameState, lobbyDocRef]);
+  }, [gameState, lobbyDocRef, checkWinCondition]);
 
   const startNextRound = useCallback(() => {
     if (!gameState || !lobbyDocRef) return;
 
-    if (checkWinCondition()) {
+    if (checkWinCondition(gameState.players || [])) {
         return;
     }
 

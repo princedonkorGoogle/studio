@@ -100,18 +100,13 @@ describe('GameStateContext', () => {
             gameStatus: 'in-progress',
             players,
             phase: 'VOTE',
-            votes: { p1: 'p2'} // Irrelevant vote for the logic
+            votes: { p2: 'p1', p3: 'p1'} // p1 gets voted out
         };
 
         const { result } = renderHook(() => React.useContext(GameStateContext)!, { wrapper: ({ children }) => wrapper({ children, gameState }) });
 
         act(() => {
-            // Simulate eliminating one more crewmate
-            const updatedPlayers = players.map(p => p.id === 'p1' ? { ...p, isAlive: false } : p);
-            (require('@/firebase').useDoc as vi.Mock).mockReturnValue({
-                data: { ...gameState, players: updatedPlayers },
-                isLoading: false,
-            });
+            // After p1 is eliminated, there will be 1 crewmate and 2 imposters.
             result.current.tallyVotes();
         });
         
@@ -201,13 +196,8 @@ describe('GameStateContext', () => {
             gameStatus: 'in-progress',
             players,
             phase: 'VOTE',
-            votes: { p1: 'p2', p2: 'p1', p3: 'p1'} // Tie between p1 and p2 (p1 has 2 votes, p2 has 1.. wait)
-            // Correction: p1 has 2 votes, p2 has 1 vote. P1 is eliminated. Let's make a real tie.
+            votes: { p1: 'p2', p2: 'p1', p3: 'p3' }, // Tie between p1 and p2 (1 vote each)
         };
-        gameState.votes = { p1: 'p2', p2: 'p1', p3: 'p2' }; // p2 has 2 votes, p1 has 1 vote. p2 is eliminated.
-        // A real tie
-        gameState.votes = { p1: 'p2', p2: 'p1' };
-
 
         const { result } = renderHook(() => React.useContext(GameStateContext)!, { wrapper: ({ children }) => wrapper({ children, gameState }) });
         
@@ -219,8 +209,9 @@ describe('GameStateContext', () => {
         const updateCall = mockUpdateDoc.mock.calls[0][1];
         
         expect(updateCall.eliminatedPlayerThisRound).toBeNull();
-        // Player state should not have changed
-        expect(updateCall.players.every(p => p.isAlive)).toBe(true);
+        // Player state should not have changed in terms of who is alive
+        const aliveCount = updateCall.players.filter(p => p.isAlive).length;
+        expect(aliveCount).toBe(players.length);
     });
   });
 });
